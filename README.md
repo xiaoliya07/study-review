@@ -1,4 +1,4 @@
-# 掌握 · 本地智能刷题
+# 题醒 · 本地智能刷题
 
 [打开网页版](https://xiaoliya07.github.io/study-review/)
 

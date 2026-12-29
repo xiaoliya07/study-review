@@ -20,8 +20,8 @@ export default defineConfig({
         }],
       },
       manifest: {
-        name: '掌握 · 本地智能刷题',
-        short_name: '掌握刷题',
+        name: '题醒 · 本地智能刷题',
+        short_name: '题醒',
         theme_color: '#122033',
         background_color: '#f7f9fc',
         display: 'standalone',

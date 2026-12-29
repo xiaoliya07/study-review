@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowLeft, ArrowRight, BarChart3, BookOpen, Bookmark, Check, ChevronDown, Clock3, CloudDownload,
@@ -22,6 +22,7 @@ function App() {
   const [examResult, setExamResult] = useState(null);
   const [modal, setModal] = useState(null);
   const [tutorialOpen, setTutorialOpen] = useState(null);
+  const [tutorialStep, setTutorialStep] = useState(0);
   const [setup, setSetup] = useState({ courseId: 'all', mode: 'random', count: 10, duration: 30 });
   const [drafts, setDrafts] = useState([]);
   const [importText, setImportText] = useState('');
@@ -239,6 +240,7 @@ function App() {
   if (!state) return <div className="loading-screen">正在载入本地题库…</div>;
 
   const showTutorial = tutorialOpen ?? !state.settings.tutorialSeen;
+  const tutorialSidebarOpen = showTutorial && Boolean(tutorialSteps[tutorialStep].target);
   const closeTutorial = () => {
     setTutorialOpen(false);
     if (!state.settings.tutorialSeen) {
@@ -274,7 +276,7 @@ function App() {
 
   return <div className={cn('app-shell', state.settings.theme === 'dark' && 'dark-mode')}>
     {menuOpen && <button className="menu-overlay" aria-label="关闭菜单" onClick={() => setMenuOpen(false)} />}
-    <Sidebar state={state} view={view} courseId={activeCourseId} onNavigate={navigateMain} onImport={openImport} onCourse={openCourse} open={menuOpen} onClose={() => setMenuOpen(false)} onTutorial={() => { setMenuOpen(false); setTutorialOpen(true); }} />
+    <Sidebar state={state} view={view} courseId={activeCourseId} onNavigate={navigateMain} onImport={openImport} onCourse={openCourse} open={menuOpen || tutorialSidebarOpen} onClose={() => setMenuOpen(false)} onTutorial={() => { setMenuOpen(false); setTutorialStep(0); setTutorialOpen(true); }} />
     <main className="main-area">
       <Topbar state={state} totals={totals} onTheme={() => persist({ ...state, settings: { ...state.settings, theme: state.settings.theme === 'light' ? 'dark' : 'light' } })} onImport={openImport} onPractice={() => openSetup((view === 'course' && activeCourse?.id) || (view === 'notebook' && wrongCourse?.id) || 'all')} menuOpen={menuOpen} onMenu={() => setMenuOpen(open => !open)} />
       <div className="page-content">{content}</div>
@@ -286,7 +288,7 @@ function App() {
     } catch (error) {
       setImportNotice(error.message);
     } }} fileRef={fileRef} />}
-    {showTutorial && <Tutorial onClose={closeTutorial} />}
+    {showTutorial && <Tutorial step={tutorialStep} onStep={setTutorialStep} onClose={closeTutorial} />}
     <PrintNotebook state={state} />
     {toast && <div className="toast"><Check size={16} />{toast}</div>}
   </div>;
@@ -297,9 +299,9 @@ function Sidebar({ state, view, courseId, onNavigate, onImport, onCourse, open, 
   const wrong = state.questions.filter(question => question.inNotebook).length;
   return <aside id="main-menu" className={cn('sidebar', open && 'menu-open')} aria-label="主菜单">
     <button className="menu-close icon-button" aria-label="关闭菜单" onClick={onClose}><X size={20} /></button>
-    <div className="brand"><div className="brand-mark"><BookOpen size={19} /></div><div><strong>掌握</strong><span>期末复习工作台</span></div></div>
-    <div className="sidebar-section"><p className="sidebar-label">工作台</p>{nav.map(([key, label, ItemIcon]) => <button key={key} className={cn('side-nav', view === key && 'active')} aria-current={view === key ? 'page' : undefined} onClick={() => onNavigate(key)}><ItemIcon size={18} />{label}{key === 'notebook' && wrong > 0 && <span className="nav-count">{wrong}</span>}</button>)}</div>
-    <div className="sidebar-section"><p className="sidebar-label">我的课程</p>{state.courses.map(course => <button key={course.id} className={cn('course-link', view === 'course' && courseId === course.id && 'active')} aria-current={view === 'course' && courseId === course.id ? 'page' : undefined} onClick={() => onCourse(course.id)}><span className="course-dot" />{course.name}</button>)}<button className="course-link add-course" onClick={onImport}><Plus size={14} />添加课程</button></div>
+    <div className="brand"><div className="brand-mark"><BookOpen size={19} /></div><div><strong>题醒</strong><span>期末复习工作台</span></div></div>
+    <div className="sidebar-section"><p className="sidebar-label">工作台</p>{nav.map(([key, label, ItemIcon]) => <button key={key} data-tutorial-target={key} className={cn('side-nav', view === key && 'active')} aria-current={view === key ? 'page' : undefined} onClick={() => onNavigate(key)}><ItemIcon size={18} />{label}{key === 'notebook' && wrong > 0 && <span className="nav-count">{wrong}</span>}</button>)}</div>
+    <div className="sidebar-section"><p className="sidebar-label">我的课程</p>{state.courses.map((course, index) => <button key={course.id} data-tutorial-target={index === 0 ? 'course' : undefined} className={cn('course-link', view === 'course' && courseId === course.id && 'active')} aria-current={view === 'course' && courseId === course.id ? 'page' : undefined} onClick={() => onCourse(course.id)}><span className="course-dot" />{course.name}</button>)}<button data-tutorial-target={state.courses.length ? undefined : 'course'} className="course-link add-course" onClick={onImport}><Plus size={14} />添加课程</button></div>
     <div className="sidebar-bottom"><div className="privacy-card"><ShieldCheck size={17} /><div><strong>数据只在本机</strong><span>自动保存到浏览器</span></div></div><button className={cn('side-nav', view === 'settings' && 'active')} onClick={() => onNavigate('settings')}><Settings size={18} />导出与设置</button>
       <button className="side-nav" aria-label="使用教程" title="使用教程" onClick={onTutorial}><HelpCircle size={18} />使用教程</button>
       <button className={cn('side-nav', view === 'support' && 'active')} aria-current={view === 'support' ? 'page' : undefined} aria-label="捐赠支持" title="捐赠支持" onClick={() => onNavigate('support')}><Heart size={18} />捐赠支持</button>
@@ -310,48 +312,99 @@ function Sidebar({ state, view, courseId, onNavigate, onImport, onCourse, open, 
 const supportQr = import.meta.env.BASE_URL + 'wechat-support.png';
 
 const tutorialSteps = [
-  { title: '打开一门课', location: '左侧菜单 → 我的课程 → 选择课程', text: '打开课程主页就能查看题量、进度和错题。可以从内置的 297 道马原题开始。' },
-  { title: '选一种刷题模式', location: '课程主页 → 开始刷本课程', text: '可选顺序刷题、随机乱序、考前速记或模拟自测。单选可按 A–D 或 1–4 作答，答完按 Enter 或 → 继续。' },
-  { title: '把错题再刷一遍', location: '左侧菜单 → 错题本 → 选择课程', text: '答错的题会自动收录。打开对应课程的错题本，就能重刷或标记「已掌握」。' },
-  { title: '导入自己的题库', location: '左侧菜单 → 题库导入', text: '粘贴题目或拖入文件，校对题干、选项和答案后保存。换电脑前，可以在侧栏底部的「导出与设置」备份。' },
-  { title: '祝你期末不挂科！', text: '如果「掌握」帮你省下了复习时间，欢迎请我吃个大鸡腿 🍗。捐赠随意，直接开始刷题也可以。' },
+  { title: '打开一门课', target: 'course', text: '打开课程主页就能查看题量、进度和错题。可以从内置的 297 道马原题开始。' },
+  { title: '选一种刷题模式', target: 'practice', text: '可选顺序刷题、随机乱序、考前速记或模拟自测。单选可按 A–D 或 1–4 作答，答完按 Enter 或 → 继续。' },
+  { title: '把错题再刷一遍', target: 'notebook', text: '答错的题会自动收录。打开对应课程的错题本，就能重刷或标记「已掌握」。' },
+  { title: '导入自己的题库', target: 'import', text: '粘贴题目或拖入文件，校对题干、选项和答案后保存。换电脑前，可以在侧栏底部的「导出与设置」备份。' },
+  { title: '祝你期末不挂科！', text: '如果「题醒」帮你省下了复习时间，欢迎请我吃个大鸡腿 🍗。捐赠随意，直接开始刷题也可以。' },
 ];
 
-function Tutorial({ onClose }) {
+function Tutorial({ step, onStep, onClose }) {
   const dialog = useRef(null);
-  const [step, setStep] = useState(0);
+  const panel = useRef(null);
+  const [placement, setPlacement] = useState(null);
   const lastStep = step === tutorialSteps.length - 1;
   const page = tutorialSteps[step];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current;
     element.showModal();
     return () => element.close();
   }, []);
 
-  return <dialog ref={dialog} className="setup-modal tutorial-dialog" aria-labelledby="tutorial-title" onCancel={event => {
+  useLayoutEffect(() => {
+    const target = page.target && document.querySelector(`[data-tutorial-target="${page.target}"]`);
+    if (!target) {
+      setPlacement(null);
+      return;
+    }
+
+    const container = dialog.current;
+    const bubble = panel.current;
+    const align = () => {
+      const { width, height } = container.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const edge = 12;
+      const gap = 16;
+      const bubbleWidth = bubble.offsetWidth;
+      const bubbleHeight = bubble.scrollHeight + 2;
+      const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+      const fitsRight = width - rect.right >= bubbleWidth + gap + edge;
+      const above = rect.top - gap - edge;
+      const below = height - rect.bottom - gap - edge;
+      const placeAbove = !fitsRight && below < bubbleHeight && above > below;
+      const maxHeight = fitsRight ? height - edge * 2 : Math.max(0, placeAbove ? above : below);
+      setPlacement({
+        target: page.target,
+        ring: { left: rect.left - 4, top: rect.top - 4, width: rect.width + 8, height: rect.height + 8 },
+        bubble: {
+          left: fitsRight ? rect.right + gap : clamp(rect.left, edge, width - bubbleWidth - edge),
+          top: fitsRight
+            ? clamp(rect.top - 12, edge, height - bubbleHeight - edge)
+            : placeAbove ? rect.top - gap - Math.min(bubbleHeight, maxHeight) : rect.bottom + gap,
+          maxHeight,
+        },
+      });
+    };
+
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    align();
+    window.addEventListener('resize', align);
+    window.addEventListener('scroll', align, true);
+    const observer = new ResizeObserver(align);
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', align);
+      window.removeEventListener('scroll', align, true);
+    };
+  }, [page.target]);
+
+  const spotlight = placement?.target === page.target ? placement : null;
+  return <dialog ref={dialog} className="tutorial-dialog" aria-labelledby="tutorial-title" onCancel={event => {
     event.preventDefault();
     onClose();
   }}>
-    <button type="button" className="modal-close" aria-label="关闭使用教程" onClick={onClose}><X size={18} /></button>
-    <p className="eyebrow">使用教程 · {step + 1} / {tutorialSteps.length}</p>
-    <div aria-live="polite">
-      <h2 id="tutorial-title">{page.title}</h2>
-      {page.location && <p className="tutorial-location"><strong>在哪里</strong> {page.location}</p>}
-      <p className="tutorial-text">{page.text}</p>
-      {page.location && <p className="tutorial-mobile-tip">手机上先点页面左上角的「菜单」。</p>}
-      {lastStep && <figure className="tutorial-qr">
-        <img src={supportQr} alt="小西木的微信二维码" width="1120" height="1348" />
-        <figcaption>微信扫一扫</figcaption>
-      </figure>}
-    </div>
-    <div className="tutorial-actions">
-      <button type="button" className="button ghost" onClick={onClose}>{lastStep ? '关闭' : '跳过'}</button>
-      <div>
-        {step > 0 && <button type="button" className="button secondary" onClick={() => setStep(step - 1)}>上一步</button>}
-        <button type="button" className="button primary" onClick={lastStep ? onClose : () => setStep(step + 1)}>{lastStep ? '开始使用' : '下一步'}</button>
+    <div className={spotlight ? 'tutorial-spotlight' : 'tutorial-shade'} style={spotlight?.ring} aria-hidden="true" />
+    <section ref={panel} className="setup-modal tutorial-panel" style={spotlight?.bubble}>
+      <button type="button" className="modal-close" aria-label="关闭使用教程" onClick={onClose}><X size={18} /></button>
+      <p className="eyebrow">使用教程 · {step + 1} / {tutorialSteps.length}</p>
+      <div aria-live="polite">
+        <h2 id="tutorial-title">{page.title}</h2>
+        <p className="tutorial-text">{page.text}</p>
+        {lastStep && <figure className="tutorial-qr">
+          <img src={supportQr} alt="小西木的微信二维码" width="1120" height="1348" />
+          <figcaption>微信扫一扫</figcaption>
+        </figure>}
       </div>
-    </div>
+      <div className="tutorial-actions">
+        <button type="button" className="button ghost" onClick={onClose}>{lastStep ? '关闭' : '跳过'}</button>
+        <div>
+          {step > 0 && <button type="button" className="button secondary" onClick={() => onStep(step - 1)}>上一步</button>}
+          <button type="button" className="button primary" onClick={lastStep ? onClose : () => onStep(step + 1)}>{lastStep ? '开始使用' : '下一步'}</button>
+        </div>
+      </div>
+    </section>
   </dialog>;
 }
 
@@ -360,7 +413,7 @@ function SupportPage() {
     <div>
       <div className="feature-icon coral"><Heart size={22} /></div>
       <h2 id="support-title">请我吃个大鸡腿 🍗</h2>
-      <p>如果「掌握」帮你省下了整理题库的时间，欢迎自愿支持一下。祝你期末顺利，复习过的都考到。</p>
+      <p>如果「题醒」帮你省下了整理题库的时间，欢迎自愿支持一下。祝你期末顺利，复习过的都考到。</p>
       <p className="support-note">捐赠随意，所有刷题功能都免费。</p>
     </div>
     <figure>
@@ -594,7 +647,7 @@ function ImportModal({ drafts, text, course, notice, setCourse, saving, setText,
 
 function SettingsView({ state, onPersist, notify }) {
   const inputRef = useRef(null);
-  const exportAll = () => download('掌握刷题-全部数据.json', JSON.stringify({ format: 'study-review', version: 1, exportedAt: Date.now(), data: state }, null, 2), 'application/json');
+  const exportAll = () => download('题醒-全部数据.json', JSON.stringify({ format: 'study-review', version: 1, exportedAt: Date.now(), data: state }, null, 2), 'application/json');
   const exportNotebook = type => {
     const markdown = type === 'md';
     const body = notebookGroups(state).filter(group => group.questions.length)
@@ -608,7 +661,7 @@ function SettingsView({ state, onPersist, notify }) {
         ].join('\n'));
         return (markdown ? '## ' : '') + course.name + '\n\n' + entries.join('\n\n');
       }).join('\n\n');
-    download('掌握刷题-错题本.' + type, (markdown ? '# 错题本\n\n' : '') + (body || '当前没有错题。'), markdown ? 'text/markdown' : 'text/plain');
+    download('题醒-错题本.' + type, (markdown ? '# 错题本\n\n' : '') + (body || '当前没有错题。'), markdown ? 'text/markdown' : 'text/plain');
   };
   const importBackup = async file => { try { const safe = backupData(JSON.parse(await file.text())); if (await onPersist(safe)) notify('数据恢复成功。'); } catch (error) { notify(error.message || '恢复失败，请检查文件。'); } };
   return <div className="settings-view"><div className="page-intro"><div><p className="eyebrow">本地工作台</p><h2>导出与设置</h2><p>掌握你的数据、快捷操作和复习偏好。</p></div></div><div className="settings-grid"><SettingCard icon={CloudDownload} tone="blue" title="数据备份" text="换电脑前把题库和练习记录一起带走。"><button className="button secondary" onClick={exportAll}><Download size={16} />导出全部数据 (.json)</button><button className="button secondary" onClick={() => inputRef.current?.click()}><Upload size={16} />导入恢复</button><input ref={inputRef} hidden type="file" accept=".json" onChange={event => event.target.files?.[0] && importBackup(event.target.files[0])} /></SettingCard><SettingCard icon={Bookmark} tone="coral" title="错题本导出" text="生成适合打印和分享的错题卷。"><button className="button secondary" onClick={() => exportNotebook('txt')}><FileText size={16} />导出 TXT</button><button className="button secondary" onClick={() => exportNotebook('md')}><FileText size={16} />导出 Markdown</button><button className="button secondary" onClick={() => window.print()}><FileText size={16} />打印错题卷</button></SettingCard><section className="settings-card full"><div className="settings-card-head"><div className="feature-icon lime"><Keyboard size={20} /></div><div><h3>复习偏好</h3><p>把刷题节奏调整成最适合你的样子。</p></div></div><Preference title="答对后自动跳下一题" text="正确答案提交后，立即进入下一题" checked={state.settings.autoNext} onChange={checked => onPersist({ ...state, settings: { ...state.settings, autoNext: checked } })} /><Preference title="连续答对 2 次移出错题本" text="掌握后自动从错题列表消失" checked={state.settings.autoRemove} onChange={checked => onPersist({ ...state, settings: { ...state.settings, autoRemove: checked } })} /><Preference title="深色模式" text="夜间复习时保护眼睛" checked={state.settings.theme === 'dark'} onChange={checked => onPersist({ ...state, settings: { ...state.settings, theme: checked ? 'dark' : 'light' } })} /></section></div><div className="local-note"><ShieldCheck size={18} /><div><strong>隐私和本地存储</strong><p>所有题库、答题记录、笔记都保存在当前浏览器的 IndexedDB 中。没有账号，也不会上传到服务器。</p></div></div></div>;

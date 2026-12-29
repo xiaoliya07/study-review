@@ -481,12 +481,37 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .notebook-view > .back-link { margin-bottom: 14px; }
 
 .tutorial-dialog {
-  width: min(520px, calc(100% - 32px));
-  margin: auto;
-  border: 1px solid var(--line);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
   color: var(--ink);
 }
-.tutorial-dialog::backdrop { background: rgb(10 22 38 / 65%); }
+.tutorial-dialog::backdrop { background: transparent; }
+.tutorial-shade { position: absolute; inset: 0; background: rgb(10 22 38 / 68%); }
+.tutorial-spotlight {
+  position: absolute;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #d8fa78, 0 0 0 200vmax rgb(10 22 38 / 68%);
+}
+.tutorial-dialog .tutorial-panel {
+  position: absolute;
+  width: min(390px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  inset: 0;
+  margin: auto;
+  height: max-content;
+  padding: 22px;
+  border: 1px solid var(--line);
+}
+.tutorial-dialog .tutorial-panel[style] { inset: auto; margin: 0; }
 .tutorial-dialog h2 { margin: 12px 0; font-size: 26px; }
 .tutorial-text { color: var(--muted); line-height: 1.8; }
 .tutorial-actions, .tutorial-actions > div { display: flex; align-items: center; gap: 8px; }
@@ -519,20 +544,7 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
   .tutorial-dialog::backdrop { display: none; }
 }
 
-.tutorial-location {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  font-size: 14px;
-  line-height: 1.5;
-}
-.tutorial-location strong { margin-right: 6px; }
-.tutorial-mobile-tip { display: none; color: var(--muted); font-size: 13px; }
 .tutorial-qr { width: 132px; margin: 12px auto 0; text-align: center; }
 .tutorial-qr img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .tutorial-qr figcaption { margin-top: 6px; color: var(--muted); font-size: 12px; }
-@media (max-width: 860px) {
-  .tutorial-mobile-tip { display: block; }
-}
 .support-page figure { width: min(100%, 176px); justify-self: center; }
