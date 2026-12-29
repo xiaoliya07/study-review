@@ -518,3 +518,21 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
   .tutorial-dialog { display: none !important; }
   .tutorial-dialog::backdrop { display: none; }
 }
+
+.tutorial-location {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tutorial-location strong { margin-right: 6px; }
+.tutorial-mobile-tip { display: none; color: var(--muted); font-size: 13px; }
+.tutorial-qr { width: 132px; margin: 12px auto 0; text-align: center; }
+.tutorial-qr img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.tutorial-qr figcaption { margin-top: 6px; color: var(--muted); font-size: 12px; }
+@media (max-width: 760px) {
+  .tutorial-mobile-tip { display: block; }
+}
+.support-page figure { width: min(100%, 176px); justify-self: center; }

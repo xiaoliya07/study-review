@@ -307,17 +307,21 @@ function Sidebar({ state, view, courseId, onNavigate, onImport, onCourse, open, 
   </aside>;
 }
 
+const supportQr = import.meta.env.BASE_URL + 'wechat-support.png';
+
 const tutorialSteps = [
-  { title: '打开一门课', text: '在「我的课程」选择课程，查看题量、刷题进度和错题。可以从内置的 297 道马原题开始。' },
-  { title: '选一种刷题模式', text: '点击「开始刷本课程」，可选顺序刷题、随机乱序、考前速记或模拟自测。单选题可按 A–D 或 1–4 作答，答完按 Enter 或 → 继续。' },
-  { title: '把错题再刷一遍', text: '答错的题会自动进入对应课程的错题本。可以只刷错题，也可以标记「已掌握」。' },
-  { title: '导入自己的题库', text: '打开「题库导入」，粘贴题目或拖入文件。校对题干、选项和答案后保存。换电脑前，可在「导出与设置」备份题库和进度。' },
+  { title: '打开一门课', location: '左侧菜单 → 我的课程 → 选择课程', text: '打开课程主页就能查看题量、进度和错题。可以从内置的 297 道马原题开始。' },
+  { title: '选一种刷题模式', location: '课程主页 → 开始刷本课程', text: '可选顺序刷题、随机乱序、考前速记或模拟自测。单选可按 A–D 或 1–4 作答，答完按 Enter 或 → 继续。' },
+  { title: '把错题再刷一遍', location: '左侧菜单 → 错题本 → 选择课程', text: '答错的题会自动收录。打开对应课程的错题本，就能重刷或标记「已掌握」。' },
+  { title: '导入自己的题库', location: '左侧菜单 → 题库导入', text: '粘贴题目或拖入文件，校对题干、选项和答案后保存。换电脑前，可以在侧栏底部的「导出与设置」备份。' },
+  { title: '祝你期末不挂科！', text: '如果「掌握」帮你省下了复习时间，欢迎请我吃个大鸡腿 🍗。捐赠随意，直接开始刷题也可以。' },
 ];
 
 function Tutorial({ onClose }) {
   const dialog = useRef(null);
   const [step, setStep] = useState(0);
   const lastStep = step === tutorialSteps.length - 1;
+  const page = tutorialSteps[step];
 
   useEffect(() => {
     const element = dialog.current;
@@ -329,13 +333,20 @@ function Tutorial({ onClose }) {
     event.preventDefault();
     onClose();
   }}>
+    <button type="button" className="modal-close" aria-label="关闭使用教程" onClick={onClose}><X size={18} /></button>
     <p className="eyebrow">使用教程 · {step + 1} / {tutorialSteps.length}</p>
     <div aria-live="polite">
-      <h2 id="tutorial-title">{tutorialSteps[step].title}</h2>
-      <p className="tutorial-text">{tutorialSteps[step].text}</p>
+      <h2 id="tutorial-title">{page.title}</h2>
+      {page.location && <p className="tutorial-location"><strong>在哪里</strong> {page.location}</p>}
+      <p className="tutorial-text">{page.text}</p>
+      {page.location && <p className="tutorial-mobile-tip">手机上先点页面左上角的「菜单」。</p>}
+      {lastStep && <figure className="tutorial-qr">
+        <img src={supportQr} alt="小西木的微信二维码" width="1120" height="1348" />
+        <figcaption>微信扫一扫</figcaption>
+      </figure>}
     </div>
     <div className="tutorial-actions">
-      <button type="button" className="button ghost" onClick={onClose}>跳过</button>
+      <button type="button" className="button ghost" onClick={onClose}>{lastStep ? '关闭' : '跳过'}</button>
       <div>
         {step > 0 && <button type="button" className="button secondary" onClick={() => setStep(step - 1)}>上一步</button>}
         <button type="button" className="button primary" onClick={lastStep ? onClose : () => setStep(step + 1)}>{lastStep ? '开始使用' : '下一步'}</button>
@@ -353,7 +364,7 @@ function SupportPage() {
       <p className="support-note">捐赠随意，所有刷题功能都免费。</p>
     </div>
     <figure>
-      <img src={import.meta.env.BASE_URL + 'wechat-support.png'} alt="小西木的微信二维码" width="1120" height="1348" />
+      <img src={supportQr} alt="小西木的微信二维码" width="1120" height="1348" />
       <figcaption>打开微信扫一扫，联系小西木。</figcaption>
     </figure>
   </section>;
