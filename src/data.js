@@ -50,6 +50,23 @@ export function removeUnusedSamples(state) {
   return true;
 }
 
+export function deleteCourse(state, courseId) {
+  const removed = new Set(state.questions.filter(question => question.courseId === courseId).map(question => question.id));
+  if (state.session?.items.some(item => removed.has(item.id))) {
+    throw new Error('请先结束包含这门课程的当前练习。');
+  }
+  state.courses = state.courses.filter(course => course.id !== courseId);
+  state.questions = state.questions.filter(question => !removed.has(question.id));
+  state.completedSessions = state.completedSessions.flatMap(session => {
+    const items = session.items.filter(item => !removed.has(item.id));
+    if (!items.length) return [];
+    if (items.length === session.items.length) return [session];
+    const responses = Object.fromEntries(Object.entries(session.responses).filter(([id]) => !removed.has(id)));
+    const index = Math.min(session.items.slice(0, session.index).filter(item => !removed.has(item.id)).length, items.length - 1);
+    return [{ ...session, items, responses, index }];
+  });
+}
+
 export function addQuestions(state, courseName, drafts) {
   let course = state.courses.find(item => item.name === courseName);
   if (!course) {
