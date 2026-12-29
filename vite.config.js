@@ -9,11 +9,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         navigateFallback: null,
+        directoryIndex: null,
         runtimeCaching: [{
           urlPattern: ({ request }) => request.mode === 'navigate',
           handler: 'NetworkOnly',
           options: {
-            fetchOptions: { cache: 'no-cache' },
             precacheFallback: { fallbackURL: 'index.html' },
           },
         }],
