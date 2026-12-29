@@ -7,6 +7,17 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        navigateFallback: null,
+        runtimeCaching: [{
+          urlPattern: ({ request }) => request.mode === 'navigate',
+          handler: 'NetworkOnly',
+          options: {
+            fetchOptions: { cache: 'no-cache' },
+            precacheFallback: { fallbackURL: 'index.html' },
+          },
+        }],
+      },
       manifest: {
         name: '掌握 · 本地智能刷题',
         short_name: '掌握刷题',
