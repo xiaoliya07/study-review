@@ -208,9 +208,8 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .practice-progress i { display: block; height: 100%; border-radius: inherit; background: var(--lime-deep); transition: width .25s; }
 .question-layout { display: grid; grid-template-columns: minmax(0, 1fr) 245px; gap: 34px; }
 .question-main { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 30px 34px 25px; min-height: 535px; }
-.exam-auto-advance { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 10px; font-size: 13px; cursor: pointer; }
-.exam-auto-advance input { margin: 0; width: 16px; height: 16px; }
-.exam-auto-advance small { font-size: 11px; opacity: .8; }
+.practice-auto-advance { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 10px; font-size: 13px; cursor: pointer; }
+.practice-auto-advance input { margin: 0; width: 16px; height: 16px; }
 .question-meta { display: flex; align-items: center; gap: 8px; color: #7f91a2; font-size: 10px; }
 .dot-divider { width: 3px; height: 3px; border-radius: 50%; background: #aab5c0; }
 .question-tags { margin-left: auto; display: flex; align-items: center; gap: 5px; }
