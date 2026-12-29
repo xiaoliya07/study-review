@@ -7,7 +7,7 @@ import {
   Settings, ShieldCheck, Sparkles, Sun, Target, Timer, Trash2, Upload, X, Zap,
 } from 'lucide-react';
 import './styles.css';
-import { addQuestions, backupData, deleteCourse, download, load, recordAttempt, removeUnusedSamples, sameAnswer, shuffle, stats, update, wrongCount } from './data.js';
+import { addQuestions, backupData, deleteCourse, download, installMarxismBank, load, recordAttempt, removeUnusedSamples, sameAnswer, shuffle, stats, update, wrongCount } from './data.js';
 import { parseQuestions, readQuestionFile, validDraft } from './parser.js';
 
 function cn() { return Array.from(arguments).filter(Boolean).join(' '); }
@@ -37,11 +37,14 @@ function App() {
 
   useEffect(() => {
     load().then(data => {
-      if (!removeUnusedSamples(data)) {
+      if (!removeUnusedSamples(data) && data.settings.marxismBankInstalled) {
         setState(data);
         return;
       }
-      update(removeUnusedSamples).then(setState, () => setState(data));
+      update(current => {
+        removeUnusedSamples(current);
+        installMarxismBank(current);
+      }).then(setState, () => setState(data));
     });
   }, []);
   useEffect(() => {

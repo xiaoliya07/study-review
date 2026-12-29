@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import marxismBank from './marxism-bank.js';
 import { answerLetters, validDraft } from './parser.js';
 
 export const initial = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: true, autoRemove: true }, session: null };
@@ -81,6 +82,28 @@ export function addQuestions(state, courseName, drafts) {
     });
   }
 }
+export function installMarxismBank(state) {
+  if (state.settings.marxismBankInstalled) return;
+
+  const courseName = '马克思主义基本原理';
+  const stemsByCourse = new Map(state.courses.map(course => [course.id, new Set()]));
+  const normalize = stem => stem.normalize('NFKC').replace(/\s+/g, '');
+  for (const question of state.questions) {
+    stemsByCourse.get(question.courseId)?.add(normalize(question.stem));
+  }
+
+  const containsBank = state.courses.some(course =>
+    marxismBank.every(question => stemsByCourse.get(course.id).has(normalize(question.stem)))
+  );
+  if (!containsBank) {
+    const target = state.courses.find(course => course.name === courseName);
+    const stems = stemsByCourse.get(target?.id);
+    const missing = marxismBank.filter(question => !stems?.has(normalize(question.stem)));
+    addQuestions(state, courseName, missing);
+  }
+  state.settings.marxismBankInstalled = true;
+}
+
 export function sameAnswer(left, right) {
   return left.length === right.length && right.every(letter => left.includes(letter));
 }
