@@ -21,6 +21,7 @@ function App() {
   const saving = useRef(false);
   const storageRequested = useRef(false);
   const [view, setView] = useState('overview');
+  const [advanceRevision, setAdvanceRevision] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [examResult, setExamResult] = useState(null);
   const [modal, setModal] = useState(null);
@@ -99,6 +100,7 @@ function App() {
   };
   const notify = message => { setToast(message); window.setTimeout(() => setToast(''), 2400); };
   const navigate = page => {
+    setAdvanceRevision(null);
     setMenuOpen(false);
     setView(page);
     window.scrollTo(0, 0);
@@ -208,7 +210,16 @@ function App() {
   const selected = state?.session && currentQuestion ? state.session.responses[currentQuestion.id] || [] : [];
   const [pending, setPending] = useState([]);
   useEffect(() => setPending([]), [currentQuestion?.id, state?.session?.id]);
-  const answerCurrent = key => {
+  useEffect(() => {
+    if (view !== 'practice' || advanceRevision === null || state.revision !== advanceRevision) return;
+    const timer = window.setTimeout(() => {
+      setAdvanceRevision(null);
+      if (state.session.deadline <= Date.now()) return;
+      moveQuestion(1);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [advanceRevision, state?.revision, view]);
+  const answerCurrent = async key => {
     if (!currentQuestion || state.session.mode === 'memory') return;
     const existing = state.session.responses[currentQuestion.id];
     const exam = state.session.mode === 'exam';
@@ -233,10 +244,10 @@ function App() {
     const autoAdvance = exam
       ? next.session.autoAdvance
       : recordAttempt(question, response, next.settings) && next.settings.autoNext;
-    if (autoAdvance && next.session.index < next.session.items.length - 1) {
-      next.session.index += 1;
-    }
-    persist(next);
+    const hasNext = next.session.index < next.session.items.length - 1;
+    if (!exam && autoAdvance && hasNext) next.session.index += 1;
+    const saved = await persist(next);
+    if (exam && autoAdvance && hasNext && saved) setAdvanceRevision(saved.revision);
   };
   const savePracticeNote = note => {
     const next = structuredClone(state);
@@ -617,7 +628,7 @@ function Practice({ state, currentQuestion, currentOrder, selected, onAnswer, on
       })}
     />
     <span>自动下一题 <small>仅单选题</small></span>
-  </label>}<div className="question-meta"><span>{courseName(state, currentQuestion.courseId)}</span><span className="dot-divider" /><span>第 {currentQuestion.number || orderIndex} 题</span><div className="question-tags"><span>已做 {attempts.attempts} 次</span><span className={attempts.wrong ? 'danger-tag' : ''}>错 {attempts.wrong} 次</span>{currentQuestion.favorite && <Bookmark size={14} fill="currentColor" />}</div></div><h2 key={currentQuestion.id} className="question-title">{currentQuestion.stem}</h2><p className="question-hint">{currentQuestion.answer.length > 1 ? '多选题 · 可选择多个答案' : '单选题 · 选择一个最符合题意的答案'}</p><div key={currentQuestion.id + "-options"} className="options-list">{currentOrder.map((key, index) => { const choice = currentQuestion.choices.find(item => item.key === key); const picked = selected.includes(key); const isCorrect = currentQuestion.answer.includes(key); const isWrong = answered && picked && !isCorrect; return <button key={key} aria-pressed={picked} className={cn('option-button', picked && 'picked', (answered || memory) && isCorrect && 'correct', isWrong && 'incorrect')} disabled={answered || memory} onClick={() => onAnswer(key)}><span className="option-key">{key}</span><span className="option-text">{choice.text}</span>{(answered || memory) && isCorrect && <Check size={18} className="option-result" />}{isWrong && <X size={18} className="option-result" />}</button>; })}</div>{!exam && !memory && !answered && currentQuestion.answer.length > 1 && <button className="button primary submit-answer" disabled={!selected.length} onClick={() => onAnswer()}>提交答案</button>}{(answered || memory) && <div className={cn('explanation-box', correct ? 'is-correct' : memory ? 'is-memory' : 'is-wrong')}><div className="explanation-title">{memory ? <Sparkles size={17} /> : correct ? <Check size={17} /> : <X size={17} />} {memory ? '正确答案' : correct ? '回答正确' : '再看一眼这道题'}</div><strong>答案：{currentQuestion.answer.join('、')}</strong>{currentQuestion.explanation && <p>{currentQuestion.explanation}</p>}</div>}<PracticeNote key={currentQuestion.id} value={currentQuestion.note} onSave={onSaveNote} /><div className="question-footer"><button className="text-button" onClick={persistQuestion}><Bookmark size={16} fill={currentQuestion.favorite ? 'currentColor' : 'none'} />{currentQuestion.favorite ? '已收藏' : '收藏这道题'}</button><div><button className="button secondary" disabled={state.session.index === 0} onClick={onPrev}><ArrowLeft size={16} />上一题</button><button className="button primary" onClick={state.session.index === state.session.items.length - 1 ? onFinish : onNext}>{state.session.index === state.session.items.length - 1 ? exam ? '交卷' : '完成练习' : '下一题'}<ArrowRight size={16} /></button></div></div></main><aside className="question-rail"><div className="rail-card"><div className="rail-title"><span>答题卡</span><small>{Object.values(state.session.responses).filter(items => items.length).length} / {state.session.items.length}</small></div><div className="question-dots">{state.session.items.map((item, index) => { const q = state.questions.find(question => question.id === item.id); const res = state.session.responses[item.id]; return <button key={item.id} className={cn(index === state.session.index && 'current', exam && res?.length && 'filled', !exam && res && sameAnswer(res, q.answer) && 'right', !exam && res && !sameAnswer(res, q.answer) && 'wrong')} onClick={() => { const next = structuredClone(state); next.session.index = index; onPersist(next); }}>{index + 1}</button>; })}</div></div><div className="rail-card tips-card"><div className="rail-title"><span><Keyboard size={15} />快捷操作</span></div><p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> 选择选项</p><p><kbd>Enter</kbd> 下一题</p><p><kbd>←</kbd><kbd>→</kbd> 切换题目</p></div></aside></div></div>;
+  </label>}<div className="question-meta"><span>{courseName(state, currentQuestion.courseId)}</span><span className="dot-divider" /><span>第 {currentQuestion.number || orderIndex} 题</span><div className="question-tags"><span>已做 {attempts.attempts} 次</span><span className={attempts.wrong ? 'danger-tag' : ''}>错 {attempts.wrong} 次</span>{currentQuestion.favorite && <Bookmark size={14} fill="currentColor" />}</div></div><h2 className="question-title">{currentQuestion.stem}</h2><p className="question-hint">{currentQuestion.answer.length > 1 ? '多选题 · 可选择多个答案' : '单选题 · 选择一个最符合题意的答案'}</p><div key={currentQuestion.id + "-options"} className="options-list">{currentOrder.map((key, index) => { const choice = currentQuestion.choices.find(item => item.key === key); const picked = selected.includes(key); const isCorrect = currentQuestion.answer.includes(key); const isWrong = answered && picked && !isCorrect; return <button key={key} aria-pressed={picked} className={cn('option-button', picked && 'picked', (answered || memory) && isCorrect && 'correct', isWrong && 'incorrect')} disabled={answered || memory} onClick={() => onAnswer(key)}><span className="option-key">{key}</span><span className="option-text">{choice.text}</span>{(answered || memory) && isCorrect && <Check size={18} className="option-result" />}{isWrong && <X size={18} className="option-result" />}</button>; })}</div>{!exam && !memory && !answered && currentQuestion.answer.length > 1 && <button className="button primary submit-answer" disabled={!selected.length} onClick={() => onAnswer()}>提交答案</button>}{(answered || memory) && <div className={cn('explanation-box', correct ? 'is-correct' : memory ? 'is-memory' : 'is-wrong')}><div className="explanation-title">{memory ? <Sparkles size={17} /> : correct ? <Check size={17} /> : <X size={17} />} {memory ? '正确答案' : correct ? '回答正确' : '再看一眼这道题'}</div><strong>答案：{currentQuestion.answer.join('、')}</strong>{currentQuestion.explanation && <p>{currentQuestion.explanation}</p>}</div>}<PracticeNote key={currentQuestion.id} value={currentQuestion.note} onSave={onSaveNote} /><div className="question-footer"><button className="text-button" onClick={persistQuestion}><Bookmark size={16} fill={currentQuestion.favorite ? 'currentColor' : 'none'} />{currentQuestion.favorite ? '已收藏' : '收藏这道题'}</button><div><button className="button secondary" disabled={state.session.index === 0} onClick={onPrev}><ArrowLeft size={16} />上一题</button><button className="button primary" onClick={state.session.index === state.session.items.length - 1 ? onFinish : onNext}>{state.session.index === state.session.items.length - 1 ? exam ? '交卷' : '完成练习' : '下一题'}<ArrowRight size={16} /></button></div></div></main><aside className="question-rail"><div className="rail-card"><div className="rail-title"><span>答题卡</span><small>{Object.values(state.session.responses).filter(items => items.length).length} / {state.session.items.length}</small></div><div className="question-dots">{state.session.items.map((item, index) => { const q = state.questions.find(question => question.id === item.id); const res = state.session.responses[item.id]; return <button key={item.id} className={cn(index === state.session.index && 'current', exam && res?.length && 'filled', !exam && res && sameAnswer(res, q.answer) && 'right', !exam && res && !sameAnswer(res, q.answer) && 'wrong')} onClick={() => { const next = structuredClone(state); next.session.index = index; onPersist(next); }}>{index + 1}</button>; })}</div></div><div className="rail-card tips-card"><div className="rail-title"><span><Keyboard size={15} />快捷操作</span></div><p><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> 选择选项</p><p><kbd>Enter</kbd> 下一题</p><p><kbd>←</kbd><kbd>→</kbd> 切换题目</p></div></aside></div></div>;
 }
 
 

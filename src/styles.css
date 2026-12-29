@@ -584,7 +584,7 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
   .hero-actions .button:nth-child(2) { animation-delay: 130ms; }
   .hero-actions .button:nth-child(3) { animation-delay: 190ms; }
   .hero-orbit { animation: review-orbit-enter 700ms ease-out backwards; }
-  .question-title, .options-list, .explanation-box, .toast {
+  .options-list, .explanation-box, .toast {
     animation: review-enter 300ms cubic-bezier(.2, .75, .25, 1) backwards;
   }
   .options-list { animation-delay: 45ms; }
