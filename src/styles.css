@@ -598,3 +598,6 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
     transition: none;
   }
 }
+
+.button.secondary.danger-action { color: #b34139; }
+.dark-mode .button.secondary.danger-action { color: #ff9b90; }

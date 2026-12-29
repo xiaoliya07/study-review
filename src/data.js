@@ -1,6 +1,7 @@
 import { openDB } from 'idb';
 import marxismBank from './marxism-bank.js';
 import marxismMultiple from './marxism-multiple.js';
+import revisedMarxismBank from './marxism-revised.js';
 import { answerLetters, validDraft } from './parser.js';
 
 export const initial = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: true, autoRemove: true }, session: null };
@@ -81,9 +82,9 @@ export function addQuestions(state, courseName, drafts) {
     course = { id: crypto.randomUUID(), name: courseName };
     state.courses.push(course);
   }
-  for (const { stem, choices, answer, explanation } of drafts) {
+  for (const { number, stem, choices, answer, explanation } of drafts) {
     state.questions.push({
-      id: crypto.randomUUID(), courseId: course.id, stem: stem.trim(), choices,
+      id: crypto.randomUUID(), courseId: course.id, ...(number && { number }), stem: stem.trim(), choices,
       answer: answerLetters(answer), explanation, attempts: [], streak: 0,
       inNotebook: false, favorite: false, note: '',
     });
@@ -91,30 +92,81 @@ export function addQuestions(state, courseName, drafts) {
 }
 const normalizeStem = stem => stem.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
 
+function questionFingerprint(question) {
+  const answers = new Set(answerLetters(Array.isArray(question.answer) ? question.answer.join('') : question.answer));
+  const options = question.choices.map(({ key, text }) => [normalizeStem(text), answers.has(key)]);
+  return JSON.stringify([normalizeStem(question.stem), options.sort()]);
+}
+
+export const activeQuestions = state => state.questions.filter(question => !question.archived);
+
 export function installMarxismBank(state) {
-  if (state.settings.marxismMultipleInstalled) return;
+  if (state.settings.marxismBankVersion === 2) return;
 
   const courseName = '马克思主义基本原理';
-  const stemsByCourse = new Map(state.courses.map(course => [course.id, new Set()]));
-  for (const question of state.questions) {
-    stemsByCourse.get(question.courseId)?.add(normalizeStem(question.stem));
-  }
-
-  const imported = state.courses.find(course =>
-    marxismBank.every(question => stemsByCourse.get(course.id).has(normalizeStem(question.stem)))
-  );
   const named = state.courses.find(course => course.name === courseName);
+  const oldBank = new Set([...marxismBank, ...marxismMultiple].map(questionFingerprint));
+  const questionsByCourse = new Map(state.courses.map(course => [course.id, []]));
+  for (const question of state.questions) questionsByCourse.get(question.courseId)?.push(question);
+  const imported = state.courses.find(course => {
+    const fingerprints = new Set((questionsByCourse.get(course.id) || []).map(questionFingerprint));
+    return marxismBank.every(question => fingerprints.has(questionFingerprint(question)));
+  });
   const target = imported ?? named;
-  const stems = stemsByCourse.get(target?.id);
   const wasInstalled = state.settings.marxismBankInstalled;
-  const missing = wasInstalled ? [] : marxismBank.filter(question => !stems?.has(normalizeStem(question.stem)));
-  // A missing course after initial installation may have been deleted by the user.
-  if (target || !wasInstalled) {
-    const multiple = marxismMultiple.filter(question => !stems?.has(normalizeStem(question.stem)));
-    addQuestions(state, target?.name ?? courseName, [...missing, ...multiple]);
-  }
   state.settings.marxismBankInstalled = true;
   state.settings.marxismMultipleInstalled = true;
+  state.settings.marxismBankVersion = 2;
+  if (!target && wasInstalled) return;
+
+  if (!target) {
+    addQuestions(state, courseName, revisedMarxismBank);
+    return;
+  }
+
+  const existing = questionsByCourse.get(target.id) || [];
+  const byFingerprint = new Map(existing.map(question => [questionFingerprint(question), question]));
+  const sessions = [...state.completedSessions, state.session].filter(Boolean);
+  const referenced = new Set(sessions.flatMap(session => session.items.map(item => item.id)));
+  const kept = new Set();
+  const ordered = [];
+
+  for (const draft of revisedMarxismBank) {
+    const match = byFingerprint.get(questionFingerprint(draft));
+    if (match) {
+      match.number = draft.number;
+      kept.add(match.id);
+      ordered.push(match);
+    } else {
+      addQuestions(state, target.name, [draft]);
+      ordered.push(state.questions.pop());
+    }
+  }
+
+  const removed = new Set();
+  for (const question of existing) {
+    if (kept.has(question.id) || !oldBank.has(questionFingerprint(question))) continue;
+    if (referenced.has(question.id) || question.attempts.length || question.inNotebook || question.note || question.favorite) {
+      question.archived = true;
+    } else {
+      removed.add(question.id);
+    }
+  }
+  state.questions = [
+    ...ordered,
+    ...state.questions.filter(question => !kept.has(question.id) && !removed.has(question.id)),
+  ];
+}
+
+export function clearPracticeRecords(state) {
+  state.session = null;
+  state.completedSessions = [];
+  for (const question of state.questions) {
+    question.attempts = [];
+    question.streak = 0;
+    question.inNotebook = false;
+  }
+  state.questions = state.questions.filter(question => !question.archived || question.favorite || question.note);
 }
 
 export const examDefaults = { count: 100, duration: 40 };
@@ -189,7 +241,7 @@ export function backupData(raw) {
       Array.isArray(q.choices) && q.choices.every(c => c && /^[A-H]$/.test(c.key) && isText(c.text)) &&
       validDraft({ ...q, answer: q.answer.join('') }) &&
       Number.isInteger(q.streak) && q.streak >= 0 && typeof q.inNotebook === 'boolean' &&
-      typeof q.favorite === 'boolean' && Array.isArray(q.attempts) &&
+      typeof q.favorite === 'boolean' && (q.archived === undefined || typeof q.archived === 'boolean') && Array.isArray(q.attempts) &&
       q.attempts.every(a => a && stringArray(a.selected) && typeof a.correct === 'boolean' && Number.isFinite(a.at)))) {
     throw new Error('备份中的课程或题目数据不完整。');
   }
