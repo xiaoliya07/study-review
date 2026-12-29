@@ -141,6 +141,10 @@ function App() {
     if (currentSession && !window.confirm('当前还有一场未完成的练习。要放弃这场练习并开始新练习吗？')) return;
     startSession({ courseId, mode, count: 10, duration: 30, quickMode }, wrongQuestions);
   };
+  const openHomePractice = () => {
+    if (state.session) navigate('practice');
+    else startQuickPractice('random');
+  };
   const finishSession = () => {
     if (!state?.session) return;
     const next = structuredClone(state);
@@ -267,9 +271,11 @@ function App() {
   const activeCourse = state.courses.find(course => course.id === activeCourseId);
   const wrongCourse = state.courses.find(course => course.id === notebookCourse);
   const sessionCourse = state.courses.find(course => course.id === state.session?.courseId);
+  const isOverview = view === 'overview' || (view === 'course' && !activeCourse);
+  const homePracticeLabel = state.session ? '继续做题' : '开始做题';
   let content;
-  if (view === 'overview' || (view === 'course' && !activeCourse)) {
-    content = <Overview state={state} totals={totals} onNavigate={navigateMain} onImport={openImport} onQuickStart={startQuickPractice} onCourse={openCourse} onCourseNotebook={openNotebook} onDeleteCourse={removeCourse} />;
+  if (isOverview) {
+    content = <Overview state={state} totals={totals} onNavigate={navigateMain} onImport={openImport} onQuickStart={startQuickPractice} onPractice={openHomePractice} practiceLabel={homePracticeLabel} onCourse={openCourse} onCourseNotebook={openNotebook} onDeleteCourse={removeCourse} />;
   } else if (view === 'course') {
     content = <CourseHome course={activeCourse} questions={state.questions.filter(question => question.courseId === activeCourse.id)}
       onBack={() => navigate('overview')} onStart={() => openSetup(activeCourse.id)}
@@ -294,7 +300,7 @@ function App() {
     {menuOpen && <button className="menu-overlay" aria-label="关闭菜单" onClick={() => setMenuOpen(false)} />}
     <Sidebar state={state} view={view} courseId={activeCourseId} onNavigate={navigateMain} onImport={openImport} onCourse={openCourse} open={menuOpen || tutorialSidebarOpen} onClose={() => setMenuOpen(false)} onTutorial={() => { setMenuOpen(false); setTutorialStep(0); setTutorialOpen(true); }} />
     <main className="main-area">
-      <Topbar state={state} totals={totals} onTheme={() => persist({ ...state, settings: { ...state.settings, theme: state.settings.theme === 'light' ? 'dark' : 'light' } })} onImport={openImport} onPractice={() => view === 'overview' ? startQuickPractice('random') : openSetup((view === 'course' && activeCourse?.id) || (view === 'notebook' && wrongCourse?.id) || 'all')} menuOpen={menuOpen} onMenu={() => setMenuOpen(open => !open)} />
+      <Topbar state={state} totals={totals} onTheme={() => persist({ ...state, settings: { ...state.settings, theme: state.settings.theme === 'light' ? 'dark' : 'light' } })} onImport={openImport} practiceLabel={isOverview ? homePracticeLabel : '开始刷题'} onPractice={isOverview ? openHomePractice : () => openSetup((view === 'course' && activeCourse?.id) || (view === 'notebook' && wrongCourse?.id) || 'all')} menuOpen={menuOpen} onMenu={() => setMenuOpen(open => !open)} />
       <div className="page-content">{content}</div>
     </main>
     {modal === 'setup' && <PracticeSetup state={state} value={setup} setValue={setSetup} onClose={() => setModal(null)} onStart={() => startSession()} />}
@@ -439,19 +445,34 @@ function SupportPage() {
   </section>;
 }
 
-function Topbar({ state, totals, onTheme, onImport, onPractice, menuOpen, onMenu }) {
+function Topbar({ state, totals, onTheme, onImport, onPractice, practiceLabel, menuOpen, onMenu }) {
   const today = new Date().toLocaleDateString('zh-CN', { weekday: 'long', month: 'long', day: 'numeric' });
-  return <header className="topbar"><button className="icon-button mobile-menu" aria-controls="main-menu" aria-expanded={menuOpen} onClick={onMenu}><Menu size={19} />菜单</button><div><p className="eyebrow">{today}</p><h1>把最后的知识点，变成确定的分数。</h1></div><div className="top-actions"><div className="top-stat"><Flame size={17} /><span><strong>{totals.rate || 0}%</strong><small>总体正确率</small></span></div><button className="icon-button" onClick={onTheme} aria-label="切换深浅色">{state.settings.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="button secondary" onClick={onImport}><Upload size={16} />导入题库</button><button className="button primary" onClick={() => onPractice()}><Zap size={16} />开始刷题</button></div></header>;
+  return <header className="topbar"><button className="icon-button mobile-menu" aria-controls="main-menu" aria-expanded={menuOpen} onClick={onMenu}><Menu size={19} />菜单</button><div><p className="eyebrow">{today}</p><h1>复习工作台</h1></div><div className="top-actions"><div className="top-stat"><Flame size={17} /><span><strong>{totals.rate || 0}%</strong><small>总体正确率</small></span></div><button className="icon-button" onClick={onTheme} aria-label="切换深浅色">{state.settings.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button><button className="button secondary" onClick={onImport}><Upload size={16} />导入题库</button><button className="button primary" onClick={() => onPractice()}><Zap size={16} />{practiceLabel}</button></div></header>;
 }
 
-function Overview({ state, totals, onNavigate, onImport, onQuickStart, onCourse, onCourseNotebook, onDeleteCourse }) {
+function Overview({ state, totals, onNavigate, onImport, onQuickStart, onPractice, practiceLabel, onCourse, onCourseNotebook, onDeleteCourse }) {
   const latest = state.questions.flatMap(question => question.attempts.map(attempt => ({ attempt, question }))).sort((a, b) => b.attempt.at - a.attempt.at).slice(0, 4);
   return <div className="overview-stack">
-    <section className="hero-panel"><div className="hero-copy"><div className="hero-icon"><Sparkles size={21} /></div><h2>今天复习一点点，<br /><em>考场就会稳一点。</em></h2><p>刷过的每一道题都会留下掌握轨迹。先从顽固错题开始，效率最高。</p><div className="hero-actions"><button className="button light-primary" onClick={() => onNavigate('notebook')}><Bookmark size={17} />去消灭错题</button><button className="text-button light-text" onClick={onImport}><Plus size={16} />导入新题库</button></div></div><div className="hero-orbit"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-center"><Target size={29} /><span>专注</span></div><div className="orbit-dot dot-a" /><div className="orbit-dot dot-b" /><div className="orbit-dot dot-c" /></div></section>
+    <section className="hero-panel">
+      <div className="hero-copy">
+        <div className="hero-icon"><BookOpen size={21} /></div>
+        <h2>反正都得复习。<br /><em>那就先做一题。</em></h2>
+        {state.session && <p>{state.session.label} · 第 {state.session.index + 1} / {state.session.items.length} 题</p>}
+        <div className="hero-actions">
+          <button className="button light-primary" onClick={onPractice}><Zap size={17} />{practiceLabel}</button>
+          <button className="text-button light-text" onClick={onImport}><Plus size={16} />导入新题库</button>
+        </div>
+      </div>
+      <div className="hero-orbit" aria-hidden="true">
+        <div className="orbit orbit-one" /><div className="orbit orbit-two" />
+        <div className="orbit-center"><Target size={29} /></div>
+        <div className="orbit-dot dot-a" /><div className="orbit-dot dot-b" /><div className="orbit-dot dot-c" />
+      </div>
+    </section>
     <section className="metric-grid"><Metric icon={BookOpen} label="题库总量" value={state.questions.length} suffix="道" detail={state.courses.length + ' 门课程'} /><Metric icon={ListChecks} label="已刷进度" value={Math.round(totals.done / Math.max(state.questions.length, 1) * 100) + '%'} detail={totals.done + ' / ' + state.questions.length + ' 道'} progress={totals.done / Math.max(state.questions.length, 1)} /><Metric icon={Target} label="总体正确率" value={totals.rate === null ? '—' : totals.rate + '%'} detail={totals.rate === null ? '完成几道题后显示' : '来自全部答题记录'} /><Metric icon={Bookmark} label="待消灭错题" value={totals.wrong} suffix="道" detail="按错误次数排序" accent /></section>
     <div className="section-heading"><div><h3>课程复习进度</h3><p>打开课程查看复习进度和错题</p></div><button className="text-button" onClick={onImport}>管理题库 <ArrowRight size={15} /></button></div>
     <section className="course-grid">{state.courses.map(course => <CourseCard key={course.id} course={course} questions={state.questions.filter(question => question.courseId === course.id)} onOpen={() => onCourse(course.id)} onNotebook={() => onCourseNotebook(course.id)} onDelete={() => onDeleteCourse(course)} />)}<button className="course-card add-card" onClick={onImport}><div className="add-icon"><Plus size={20} /></div><strong>添加新的课程</strong><span>从文本或文件导入</span></button></section>
-    <div className="dashboard-columns"><section className="activity-panel"><div className="panel-title"><div><h3>最近练习</h3><p>每一次尝试都在接近满分</p></div><button className="text-button" onClick={() => onNavigate('history')}>查看全部 <ArrowRight size={15} /></button></div>{latest.length ? latest.map((item, i) => <div className="activity-row" key={item.attempt.at + '-' + i}><div className={cn('activity-status', item.attempt.correct ? 'success' : 'danger')}>{item.attempt.correct ? <Check size={15} /> : <X size={15} />}</div><div className="activity-main"><strong>{item.question.stem}</strong><span>{courseName(state, item.question.courseId)} · {formatDate(item.attempt.at)}</span></div><span className={item.attempt.correct ? 'text-success' : 'text-danger'}>{item.attempt.correct ? '答对' : '答错'}</span></div>) : <EmptyState text="完成第一道题后，练习记录会显示在这里。" />}</section><section className="quick-panel"><div className="panel-title"><div><h3>快速开始</h3><p>根据当前状态选择模式</p></div><Zap size={20} className="panel-accent" /></div><QuickMode icon={ListChecks} tone="lime" title="随机乱序" desc="题目和选项一起打乱" onClick={() => onQuickStart('random')} /><QuickMode icon={Bookmark} tone="coral" title="重刷错题" desc={totals.wrong ? totals.wrong + ' 道错题待复习' : '暂时没有错题'} onClick={() => onQuickStart('wrong')} /><QuickMode icon={Timer} tone="blue" title="模拟自测" desc={`最多 ${Math.min(10, state.questions.length)} 题 · 30 分钟`} onClick={() => onQuickStart('exam')} /></section></div>
+    <div className="dashboard-columns"><section className="activity-panel"><div className="panel-title"><div><h3>最近练习</h3></div><button className="text-button" onClick={() => onNavigate('history')}>查看全部 <ArrowRight size={15} /></button></div>{latest.length ? latest.map((item, i) => <div className="activity-row" key={item.attempt.at + '-' + i}><div className={cn('activity-status', item.attempt.correct ? 'success' : 'danger')}>{item.attempt.correct ? <Check size={15} /> : <X size={15} />}</div><div className="activity-main"><strong>{item.question.stem}</strong><span>{courseName(state, item.question.courseId)} · {formatDate(item.attempt.at)}</span></div><span className={item.attempt.correct ? 'text-success' : 'text-danger'}>{item.attempt.correct ? '答对' : '答错'}</span></div>) : <EmptyState text="完成第一道题后，练习记录会显示在这里。" />}</section><section className="quick-panel"><div className="panel-title"><div><h3>快速开始</h3><p>根据当前状态选择模式</p></div><Zap size={20} className="panel-accent" /></div><QuickMode icon={ListChecks} tone="lime" title="随机乱序" desc="题目和选项一起打乱" onClick={() => onQuickStart('random')} /><QuickMode icon={Bookmark} tone="coral" title="重刷错题" desc={totals.wrong ? totals.wrong + ' 道错题待复习' : '暂时没有错题'} onClick={() => onQuickStart('wrong')} /><QuickMode icon={Timer} tone="blue" title="模拟自测" desc={`最多 ${Math.min(10, state.questions.length)} 题 · 30 分钟`} onClick={() => onQuickStart('exam')} /></section></div>
   </div>;
 }
 function Metric({ icon: ItemIcon, label, value, suffix, detail, progress, accent }) { return <div className={cn('metric-card', accent && 'metric-accent')}><div className="metric-top"><div className="metric-icon"><ItemIcon size={18} /></div><span>{label}</span></div><div className="metric-value">{value}<small>{suffix}</small></div><div className="metric-bottom"><span>{detail}</span>{progress !== undefined && <div className="mini-progress"><i style={{ width: progress * 100 + '%' }} /></div>}</div></div>; }
