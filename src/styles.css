@@ -549,3 +549,23 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .tutorial-qr img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .tutorial-qr figcaption { margin-top: 6px; color: var(--muted); font-size: 12px; }
 .support-page figure { width: min(100%, 176px); justify-self: center; }
+
+@keyframes review-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-panel, .question-title, .explanation-box, .toast {
+    animation: review-enter 160ms ease-out both;
+  }
+  .button:not(:disabled):active, .option-button:not(:disabled):active {
+    transform: scale(.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button, .side-nav, .course-card, .option-button, .practice-progress i, .toggle, .toggle span {
+    transition: none;
+  }
+}

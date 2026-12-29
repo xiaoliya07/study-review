@@ -11,10 +11,16 @@ function database() {
 export async function load() {
   return (await (await database()).get('state', 'app')) ?? structuredClone(initial);
 }
-export async function update(change) {
-  const transaction = (await database()).transaction('state', 'readwrite');
+export async function update(change, expectedRevision) {
+  const transaction = (await database()).transaction('state', 'readwrite', { durability: 'strict' });
   const state = (await transaction.store.get('app')) ?? structuredClone(initial);
+  const revision = state.revision ?? 0;
+  if (expectedRevision !== undefined && revision !== expectedRevision) {
+    await transaction.done;
+    return { conflict: true, state };
+  }
   change(state);
+  state.revision = revision + 1;
   await transaction.store.put(state, 'app');
   await transaction.done;
   return state;
