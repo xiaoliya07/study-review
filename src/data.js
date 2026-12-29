@@ -169,7 +169,7 @@ export function clearPracticeRecords(state) {
   state.questions = state.questions.filter(question => !question.archived || question.favorite || question.note);
 }
 
-export const examDefaults = { count: 100, duration: 40 };
+export const examDefaults = { single: 60, multiple: 40, duration: 40 };
 
 export function examQuestionPool(questions) {
   const unique = new Map();
@@ -183,17 +183,25 @@ export function examQuestionPool(questions) {
   return [...unique.values()];
 }
 
-export function selectExamQuestions(pool, count) {
-  const ordered = shuffle(pool);
-  const selected = ordered.slice(0, count);
-  if (selected.length && !selected.some(question => question.answer.length > 1)) {
-    const multiple = ordered.find(question => question.answer.length > 1);
-    if (multiple) {
-      selected[selected.length - 1] = multiple;
-      return shuffle(selected);
-    }
-  }
-  return selected;
+export function examQuestionGroups(questions) {
+  const pool = examQuestionPool(questions);
+  return {
+    single: pool.filter(question => question.answer.length === 1),
+    multiple: pool.filter(question => question.answer.length > 1),
+  };
+}
+
+export function canStartExam({ single, multiple }) {
+  return single.length >= examDefaults.single && multiple.length >= examDefaults.multiple;
+}
+
+export function selectExamQuestions(questions) {
+  const groups = examQuestionGroups(questions);
+  if (!canStartExam(groups)) return [];
+  return [
+    ...shuffle(groups.single).slice(0, examDefaults.single),
+    ...shuffle(groups.multiple).slice(0, examDefaults.multiple),
+  ];
 }
 
 export function sameAnswer(left, right) {

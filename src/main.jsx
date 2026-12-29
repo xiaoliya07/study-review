@@ -7,7 +7,7 @@ import {
   Settings, ShieldCheck, Sparkles, Sun, Target, Timer, Trash2, Upload, X, Zap,
 } from 'lucide-react';
 import './styles.css';
-import { activeQuestions, addQuestions, backupData, clearPracticeRecords, deleteCourse, download, examDefaults, examQuestionPool, installMarxismBank, load, recordAttempt, removeUnusedSamples, sameAnswer, selectExamQuestions, shuffle, stats, update, wrongCount } from './data.js';
+import { activeQuestions, addQuestions, backupData, canStartExam, clearPracticeRecords, deleteCourse, download, examDefaults, examQuestionGroups, installMarxismBank, load, recordAttempt, removeUnusedSamples, sameAnswer, selectExamQuestions, shuffle, stats, update, wrongCount } from './data.js';
 import { parseQuestions, readQuestionFile, validDraft } from './parser.js';
 
 function cn() { return Array.from(arguments).filter(Boolean).join(' '); }
@@ -27,7 +27,7 @@ function App() {
   const [modal, setModal] = useState(null);
   const [tutorialOpen, setTutorialOpen] = useState(null);
   const [tutorialStep, setTutorialStep] = useState(0);
-  const [setup, setSetup] = useState({ courseId: 'all', mode: 'random', ...examDefaults });
+  const [setup, setSetup] = useState({ courseId: 'all', mode: 'random' });
   const [drafts, setDrafts] = useState([]);
   const [importText, setImportText] = useState('');
   const [importCourse, setImportCourse] = useState('');
@@ -138,9 +138,10 @@ function App() {
   const startSession = async (settings = setup, source) => {
     const pool = source || activeQuestions(state).filter(question => settings.courseId === 'all' || question.courseId === settings.courseId);
     if (!pool.length) return notify('这个科目还没有题目。');
-    const selected = settings.mode === 'exam' ? selectExamQuestions(examQuestionPool(pool), Number(settings.count)) : settings.mode === 'random' ? shuffle(pool) : pool;
+    const selected = settings.mode === 'exam' ? selectExamQuestions(pool) : settings.mode === 'random' ? shuffle(pool) : pool;
+    if (!selected.length) return notify(`模拟自测需要至少 ${examDefaults.single} 道单选题和 ${examDefaults.multiple} 道多选题。`);
     const items = selected.map(question => ({ id: question.id, order: settings.mode === 'random' ? shuffle(question.choices).map(choice => choice.key) : question.choices.map(choice => choice.key) }));
-    const session = { id: crypto.randomUUID(), courseId: settings.courseId === 'all' ? null : settings.courseId, label: settings.mode === 'exam' ? '模拟自测' : settings.mode === 'memory' ? '考前速记' : settings.mode === 'random' ? '随机乱序' : '顺序刷题', mode: settings.mode, ...(settings.quickMode && { quickMode: settings.quickMode }), items, index: 0, responses: {}, startedAt: Date.now(), deadline: settings.mode === 'exam' ? Date.now() + Number(settings.duration) * 60000 : null };
+    const session = { id: crypto.randomUUID(), courseId: settings.courseId === 'all' ? null : settings.courseId, label: settings.mode === 'exam' ? '模拟自测' : settings.mode === 'memory' ? '考前速记' : settings.mode === 'random' ? '随机乱序' : '顺序刷题', mode: settings.mode, ...(settings.quickMode && { quickMode: settings.quickMode }), items, index: 0, responses: {}, startedAt: Date.now(), deadline: settings.mode === 'exam' ? Date.now() + examDefaults.duration * 60000 : null };
     if (!await persist({ ...state, session })) return;
     setModal(null);
     navigate('practice');
@@ -159,7 +160,7 @@ function App() {
       return navigate('practice');
     }
     if (currentSession && !window.confirm('当前还有一场未完成的练习。要放弃这场练习并开始新练习吗？')) return;
-    startSession({ courseId, mode, ...examDefaults, quickMode }, wrongQuestions);
+    startSession({ courseId, mode, quickMode }, wrongQuestions);
   };
   const openHomePractice = () => {
     if (state.session) navigate('practice');
@@ -486,7 +487,6 @@ function Topbar({ state, totals, onTheme, onImport, onPractice, practiceLabel, m
 function Overview({ state, totals, onNavigate, onImport, onQuickStart, onPractice, practiceLabel, onCourse, onCourseNotebook, onDeleteCourse }) {
   const bank = activeQuestions(state);
   const latest = state.questions.flatMap(question => question.attempts.map(attempt => ({ attempt, question }))).sort((a, b) => b.attempt.at - a.attempt.at).slice(0, 4);
-  const examCount = Math.min(examDefaults.count, examQuestionPool(bank).length);
   return <div className="overview-stack">
     <section className="hero-panel">
       <div className="hero-copy">
@@ -495,7 +495,7 @@ function Overview({ state, totals, onNavigate, onImport, onQuickStart, onPractic
         {state.session && <p>{state.session.label} · 第 {state.session.index + 1} / {state.session.items.length} 题</p>}
         <div className="hero-actions">
           <button className="button light-primary" onClick={onPractice}><Zap size={17} />{practiceLabel}</button>
-          <button className="button hero-exam" onClick={() => onQuickStart('exam')} title={`${examCount} 题 · ${examDefaults.duration} 分钟`}><Timer size={17} />模拟自测</button>
+          <button className="button hero-exam" onClick={() => onQuickStart('exam')} title={`${examDefaults.single} 道单选 + ${examDefaults.multiple} 道多选 · ${examDefaults.duration} 分钟`}><Timer size={17} />模拟自测</button>
           <button className="button hero-wrong" onClick={() => onQuickStart('wrong')}><Bookmark size={17} />错题重刷</button>
         </div>
         <button className="text-button light-text hero-import" onClick={onImport}><Plus size={16} />导入新题库</button>
@@ -579,9 +579,15 @@ function CourseHome({ course, questions, onBack, onStart, onNotebook, onImport }
 function EmptyState({ text }) { return <div className="empty-state"><FileCheck2 size={22} /><span>{text}</span></div>; }
 
 function PracticeSetup({ state, value, setValue, onClose, onStart }) {
-  const pool = activeQuestions(state).filter(question => value.courseId === 'all' || question.courseId === value.courseId);
-  const count = value.mode === 'exam' ? examQuestionPool(pool).length : pool.length;
-  return <div className="modal-backdrop"><div className="setup-modal"><button className="modal-close" onClick={onClose}><X size={18} /></button><div className="modal-header"><div className="modal-kicker"><Zap size={16} />复习模式</div><h2>选择你的刷题节奏</h2><p>今天想把哪一块知识点掌握得更牢？</p></div><label className="field-label">选择课程<select value={value.courseId} onChange={event => setValue({ ...value, courseId: event.target.value })}><option value="all">全部课程 · {state.questions.length} 题</option>{state.courses.map(course => <option key={course.id} value={course.id}>{course.name} · {state.questions.filter(question => question.courseId === course.id).length} 题</option>)}</select></label><div className="mode-grid">{[['ordered', '顺序刷题', '从头到尾过一遍知识点', ListChecks], ['random', '随机乱序', '题目和选项一起打乱', RotateCcw], ['memory', '考前速记', '直接显示答案和解析', Sparkles], ['exam', '模拟自测', '限时完成，交卷后算分', Timer]].map(item => { const key = item[0]; const ItemIcon = item[3]; return <button key={key} className={cn('mode-card', value.mode === key && 'selected')} onClick={() => setValue({ ...value, mode: key })}><div className="mode-icon"><ItemIcon size={19} /></div><div><strong>{item[1]}</strong><span>{item[2]}</span></div>{value.mode === key && <Check size={17} className="mode-check" />}</button>; })}</div>{value.mode === 'exam' && <div className="exam-options"><label className="field-label">题目数量<input type="number" min="1" max={count} value={Math.min(value.count, count)} onChange={event => setValue({ ...value, count: Math.max(1, Math.min(count, Number(event.target.value))) })} /></label><label className="field-label">答题时间<select value={value.duration} onChange={event => setValue({ ...value, duration: Number(event.target.value) })}><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="40">40 分钟</option><option value="45">45 分钟</option><option value="60">60 分钟</option></select></label></div>}<div className="setup-footer"><span><Keyboard size={15} />支持 1/2/3/4 或 A/B/C/D 快速选项</span><button className="button primary" disabled={!count} onClick={onStart}>开始 {value.mode === 'exam' ? '模拟自测' : '刷题'} <ArrowRight size={16} /></button></div></div></div>;
+  const bank = activeQuestions(state);
+  const pool = bank.filter(question => value.courseId === 'all' || question.courseId === value.courseId);
+  const isExam = value.mode === 'exam';
+  const groups = isExam ? examQuestionGroups(pool) : null;
+  const canStart = isExam ? canStartExam(groups) : pool.length > 0;
+  return <div className="modal-backdrop"><div className="setup-modal"><button className="modal-close" onClick={onClose}><X size={18} /></button><div className="modal-header"><div className="modal-kicker"><Zap size={16} />复习模式</div><h2>选择你的刷题节奏</h2><p>今天想把哪一块知识点掌握得更牢？</p></div><label className="field-label">选择课程<select value={value.courseId} onChange={event => setValue({ ...value, courseId: event.target.value })}><option value="all">全部课程 · {bank.length} 题</option>{state.courses.map(course => <option key={course.id} value={course.id}>{course.name} · {bank.filter(question => question.courseId === course.id).length} 题</option>)}</select></label><div className="mode-grid">{[['ordered', '顺序刷题', '从头到尾过一遍知识点', ListChecks], ['random', '随机乱序', '题目和选项一起打乱', RotateCcw], ['memory', '考前速记', '直接显示答案和解析', Sparkles], ['exam', '模拟自测', '限时完成，交卷后算分', Timer]].map(item => { const key = item[0]; const ItemIcon = item[3]; return <button key={key} className={cn('mode-card', value.mode === key && 'selected')} onClick={() => setValue({ ...value, mode: key })}><div className="mode-icon"><ItemIcon size={19} /></div><div><strong>{item[1]}</strong><span>{item[2]}</span></div>{value.mode === key && <Check size={17} className="mode-check" />}</button>; })}</div>{isExam && <div className="exam-options">
+    <p>先做 {examDefaults.single} 道单选，再做 {examDefaults.multiple} 道多选，限时 {examDefaults.duration} 分钟。</p>
+    {!canStart && <p>当前题库有 {groups.single.length} 道单选和 {groups.multiple.length} 道多选，题量不足。</p>}
+  </div>}<div className="setup-footer"><span><Keyboard size={15} />支持 1/2/3/4 或 A/B/C/D 快速选项</span><button className="button primary" disabled={!canStart} onClick={onStart}>开始 {value.mode === 'exam' ? '模拟自测' : '刷题'} <ArrowRight size={16} /></button></div></div></div>;
 }
 
 function Practice({ state, currentQuestion, currentOrder, selected, onAnswer, onBack, backLabel, onPrev, onNext, onFinish, onSetup, onPersist, onSaveNote, shortcuts }) {
