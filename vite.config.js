@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      includeAssets: ['wechat-support.png'],
       workbox: {
         navigateFallback: null,
         directoryIndex: null,
