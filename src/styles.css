@@ -431,3 +431,41 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
   .notebook-row { break-inside: avoid; border: 1px solid #ccc; }
   .notebook-detail { display: block !important; background: white; }
 }
+
+.mobile-menu, .menu-close, .menu-overlay, .print-notebook { display: none; }
+.sidebar { flex-shrink: 0; overflow: auto; }
+.practice-note { display: flex; align-items: end; gap: 10px; margin-top: 16px; }
+.practice-note label { flex: 1; display: grid; gap: 6px; color: var(--ink); font-size: 12px; }
+.practice-note input { min-width: 0; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.submit-answer { margin-top: 12px; }
+.option-button:disabled { opacity: 1; cursor: default; }
+.question-dots button.filled { background: #e2ecf8; }
+@media (max-width: 860px) {
+  .mobile-menu { display: inline-flex; align-items: center; gap: 5px; width: auto; padding: 0 10px; white-space: nowrap; }
+  .menu-overlay { display: block; position: fixed; inset: 0; border: 0; background: #0c18268c; z-index: 7; }
+  .sidebar { display: none; }
+  .sidebar.menu-open { display: flex; position: fixed; inset: 0 auto 0 0; width: min(290px, 85vw); height: 100dvh; min-height: 0; padding: 20px 16px; z-index: 8; }
+  .menu-close { display: grid; position: absolute; top: 16px; right: 16px; }
+  .sidebar .brand { padding: 0 8px 24px; }
+  .sidebar .brand-mark { margin: 0; }
+  .sidebar .sidebar-label { font-size: 10px; }
+  .sidebar .side-nav, .sidebar .course-link { justify-content: flex-start; padding: 12px 10px; font-size: 13px; }
+  .sidebar .nav-count { position: static; margin: 0 0 0 auto; }
+  .sidebar .privacy-card { font-size: 10px; }
+  .topbar { position: sticky; top: 0; z-index: 5; gap: 10px; }
+}
+@media print {
+  @page { size: A4; margin: 16mm; }
+  .main-area, .modal-backdrop, .menu-overlay { display: none !important; }
+  .print-notebook { display: block; width: 100%; color: #111; }
+  .print-notebook article { break-inside: avoid; margin-bottom: 16px; }
+  .print-notebook h2 { font-size: 14pt; }
+  .print-notebook p { margin: 3px 0; }
+}
+.course-menu { position: relative; }
+.course-menu summary { list-style: none; cursor: pointer; }
+.course-menu summary::-webkit-details-marker { display: none; }
+.course-menu > div { position: absolute; z-index: 2; top: calc(100% + 4px); right: 0; min-width: 125px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 12px #14273e22; }
+.course-menu button { display: block; width: 100%; border: 0; background: transparent; color: var(--ink); padding: 7px; font-size: 12px; text-align: left; white-space: nowrap; }
+.course-menu button:hover { text-decoration: underline; }
+.notebook-course { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); }
