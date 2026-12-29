@@ -78,7 +78,7 @@ button:disabled { cursor: not-allowed; opacity: .46; }
 .overview-stack { display: flex; flex-direction: column; gap: 18px; }
 .hero-panel { min-height: 0; border-radius: 17px; padding: 22px 30px; background: var(--navy); color: white; display: flex; align-items: center; justify-content: space-between; overflow: hidden; position: relative; }
 .hero-panel:after { content: ''; position: absolute; width: 430px; height: 430px; border-radius: 50%; background: radial-gradient(circle, rgba(216,250,120,.09), rgba(216,250,120,0) 68%); right: 14%; top: -110px; }
-.hero-copy { position: relative; z-index: 1; max-width: 530px; }
+.hero-copy { position: relative; z-index: 1; width: min(100%, 400px); }
 .hero-icon { width: 32px; height: 32px; border-radius: 9px; background: rgba(216, 250, 120, .12); color: var(--lime); display: grid; place-items: center; margin-bottom: 8px; }
 .hero-copy h2 { font-size: 28px; line-height: 1.2; letter-spacing: -.055em; margin: 0; }
 .hero-copy h2 em { color: var(--lime); font-style: normal; }
@@ -553,16 +553,54 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .support-page figure { width: min(100%, 176px); justify-self: center; }
 
 @keyframes review-enter {
-  from { opacity: 0; transform: translateY(5px); }
+  from { opacity: .15; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes review-orbit-enter {
+  from { opacity: 0; scale: .82; rotate: -14deg; }
+  to { scale: 1; rotate: 0deg; }
+}
+
+.hero-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+.hero-shortcuts .quick-mode {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #42546a;
+  border-radius: 10px;
+  background: #223348;
+  color: #f4f7fb;
+}
+.hero-shortcuts .quick-mode:hover, .hero-shortcuts .quick-mode:focus-visible { background: #304760; }
+.hero-shortcuts .quick-mode strong { font-size: 13px; }
+.hero-shortcuts .quick-mode span, .hero-shortcuts .quick-mode > svg { color: #bac9d9; }
+.hero-shortcuts .quick-icon { width: 29px; height: 29px; }
+
+@media (max-width: 420px) {
+  .hero-shortcuts .quick-mode { gap: 6px; padding-inline: 7px; }
+  .hero-shortcuts .quick-mode > svg { display: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero-panel, .question-title, .explanation-box, .toast {
-    animation: review-enter 160ms ease-out both;
+  .hero-copy h2, .hero-actions, .hero-shortcuts .quick-mode {
+    animation: review-enter 440ms cubic-bezier(.2, .75, .25, 1) backwards;
   }
-  .button:not(:disabled):active, .option-button:not(:disabled):active {
-    transform: scale(.98);
+  .hero-actions { animation-delay: 70ms; }
+  .hero-shortcuts .quick-mode { animation-delay: 130ms; transition: background-color 200ms, transform 200ms; }
+  .hero-shortcuts .quick-mode + .quick-mode { animation-delay: 190ms; }
+  .hero-orbit { animation: review-orbit-enter 700ms ease-out backwards; }
+  .question-title, .options-list, .explanation-box, .toast {
+    animation: review-enter 300ms cubic-bezier(.2, .75, .25, 1) backwards;
+  }
+  .options-list { animation-delay: 45ms; }
+  .practice-progress i { transition: width 340ms ease-out; }
+  .button:not(:disabled):active, .option-button:not(:disabled):active, .quick-mode:active {
+    transform: scale(.96);
   }
 }
 
@@ -570,14 +608,4 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
   .button, .side-nav, .course-card, .option-button, .practice-progress i, .toggle, .toggle span {
     transition: none;
   }
-}
-
-.quick-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.quick-options .quick-mode { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--paper); color: var(--ink); }
-.quick-options .quick-mode:hover { border-color: #82b9d7; }
-.quick-options .quick-mode strong { font-size: 13px; }
-.quick-options .quick-mode span { color: var(--muted); font-size: 11px; }
-@media (max-width: 640px) {
-  .quick-options { grid-template-columns: 1fr; gap: 6px; }
-  .quick-options .quick-mode { padding: 9px 10px; }
 }
