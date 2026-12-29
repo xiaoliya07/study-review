@@ -469,3 +469,13 @@ kbd { display: inline-grid; place-items: center; min-width: 19px; height: 19px; 
 .course-menu button { display: block; width: 100%; border: 0; background: transparent; color: var(--ink); padding: 7px; font-size: 12px; text-align: left; white-space: nowrap; }
 .course-menu button:hover { text-decoration: underline; }
 .notebook-course { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); }
+.course-link.active { color: white; background: #24354c; }
+.course-card-link { position: relative; }
+.course-card-link .course-start::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.course-card-link:focus-within { outline: 2px solid #82b9d7; outline-offset: 2px; }
+.course-card-link .course-menu { z-index: 3; }
+.course-home-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.course-home .page-intro { margin-bottom: 0; }
+.notebook-course-card { min-height: 145px; text-align: left; color: var(--ink); }
+.notebook-course-card h3 { margin: 12px 0 5px; font-size: 14px; }
+.notebook-view > .back-link { margin-bottom: 14px; }
