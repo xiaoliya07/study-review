@@ -482,11 +482,10 @@ function Overview({ state, totals, onNavigate, onImport, onQuickStart, onPractic
         {state.session && <p>{state.session.label} · 第 {state.session.index + 1} / {state.session.items.length} 题</p>}
         <div className="hero-actions">
           <button className="button light-primary" onClick={onPractice}><Zap size={17} />{practiceLabel}</button>
-          <button className="text-button light-text" onClick={onImport}><Plus size={16} />导入新题库</button>
+          <button className="button hero-exam" onClick={() => onQuickStart('exam')} title={`${examCount} 题 · ${examDefaults.duration} 分钟`}><Timer size={17} />模拟自测</button>
+          <button className="button hero-wrong" onClick={() => onQuickStart('wrong')}><Bookmark size={17} />错题重刷</button>
         </div>
-        <div className="hero-shortcuts">
-          <QuickMode icon={Timer} tone="blue" title="模拟自测" desc={`${examCount} 题 · ${examDefaults.duration} 分钟`} onClick={() => onQuickStart('exam')} />
-        </div>
+        <button className="text-button light-text hero-import" onClick={onImport}><Plus size={16} />导入新题库</button>
       </div>
       <div className="hero-orbit" aria-hidden="true">
         <div className="orbit orbit-one" /><div className="orbit orbit-two" />
@@ -564,7 +563,6 @@ function CourseHome({ course, questions, onBack, onStart, onNotebook, onImport }
     </section>
   </div>;
 }
-function QuickMode({ icon: ItemIcon, tone, title, desc, onClick }) { return <button className="quick-mode" onClick={onClick}><div className={'quick-icon ' + tone}><ItemIcon size={19} /></div><div><strong>{title}</strong><span>{desc}</span></div><ArrowRight size={16} /></button>; }
 function EmptyState({ text }) { return <div className="empty-state"><FileCheck2 size={22} /><span>{text}</span></div>; }
 
 function PracticeSetup({ state, value, setValue, onClose, onStart }) {
