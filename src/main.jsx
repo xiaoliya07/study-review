@@ -486,7 +486,6 @@ function Overview({ state, totals, onNavigate, onImport, onQuickStart, onPractic
         </div>
         <div className="hero-shortcuts">
           <QuickMode icon={Timer} tone="blue" title="模拟自测" desc={`${examCount} 题 · ${examDefaults.duration} 分钟`} onClick={() => onQuickStart('exam')} />
-          <QuickMode icon={Bookmark} tone="coral" title="重刷错题" desc={totals.wrong ? totals.wrong + ' 道错题待复习' : '暂时没有错题'} onClick={() => onQuickStart('wrong')} />
         </div>
       </div>
       <div className="hero-orbit" aria-hidden="true">
