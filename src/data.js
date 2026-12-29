@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import marxismBank from './marxism-bank.js';
+import marxismMultiple from './marxism-multiple.js';
 import { answerLetters, validDraft } from './parser.js';
 
 export const initial = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: true, autoRemove: true }, session: null };
@@ -88,26 +89,59 @@ export function addQuestions(state, courseName, drafts) {
     });
   }
 }
+const normalizeStem = stem => stem.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+
 export function installMarxismBank(state) {
-  if (state.settings.marxismBankInstalled) return;
+  if (state.settings.marxismMultipleInstalled) return;
 
   const courseName = '马克思主义基本原理';
   const stemsByCourse = new Map(state.courses.map(course => [course.id, new Set()]));
-  const normalize = stem => stem.normalize('NFKC').replace(/\s+/g, '');
   for (const question of state.questions) {
-    stemsByCourse.get(question.courseId)?.add(normalize(question.stem));
+    stemsByCourse.get(question.courseId)?.add(normalizeStem(question.stem));
   }
 
-  const containsBank = state.courses.some(course =>
-    marxismBank.every(question => stemsByCourse.get(course.id).has(normalize(question.stem)))
+  const imported = state.courses.find(course =>
+    marxismBank.every(question => stemsByCourse.get(course.id).has(normalizeStem(question.stem)))
   );
-  if (!containsBank) {
-    const target = state.courses.find(course => course.name === courseName);
-    const stems = stemsByCourse.get(target?.id);
-    const missing = marxismBank.filter(question => !stems?.has(normalize(question.stem)));
-    addQuestions(state, courseName, missing);
+  const named = state.courses.find(course => course.name === courseName);
+  const target = imported ?? named;
+  const stems = stemsByCourse.get(target?.id);
+  const wasInstalled = state.settings.marxismBankInstalled;
+  const missing = wasInstalled ? [] : marxismBank.filter(question => !stems?.has(normalizeStem(question.stem)));
+  // A missing course after initial installation may have been deleted by the user.
+  if (target || !wasInstalled) {
+    const multiple = marxismMultiple.filter(question => !stems?.has(normalizeStem(question.stem)));
+    addQuestions(state, target?.name ?? courseName, [...missing, ...multiple]);
   }
   state.settings.marxismBankInstalled = true;
+  state.settings.marxismMultipleInstalled = true;
+}
+
+export const examDefaults = { count: 100, duration: 40 };
+
+export function examQuestionPool(questions) {
+  const unique = new Map();
+  for (const question of questions) {
+    const stem = normalizeStem(question.stem);
+    const existing = unique.get(stem);
+    if (!existing || (existing.answer.length === 1 && question.answer.length > 1)) {
+      unique.set(stem, question);
+    }
+  }
+  return [...unique.values()];
+}
+
+export function selectExamQuestions(pool, count) {
+  const ordered = shuffle(pool);
+  const selected = ordered.slice(0, count);
+  if (selected.length && !selected.some(question => question.answer.length > 1)) {
+    const multiple = ordered.find(question => question.answer.length > 1);
+    if (multiple) {
+      selected[selected.length - 1] = multiple;
+      return shuffle(selected);
+    }
+  }
+  return selected;
 }
 
 export function sameAnswer(left, right) {
