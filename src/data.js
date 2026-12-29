@@ -1,7 +1,7 @@
 import { openDB } from 'idb';
 import { answerLetters, validDraft } from './parser.js';
 
-export const initial = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: false, autoRemove: true }, session: null };
+export const initial = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: true, autoRemove: true }, session: null };
 let opening;
 function database() {
   opening ??= openDB('study-review', 1, { upgrade(db) { db.createObjectStore('state'); } });
@@ -18,6 +18,38 @@ export async function update(change) {
   await transaction.done;
   return state;
 }
+const legacySamples = [
+  { course: '马克思主义基本原理', stem: '实践是检验真理的唯一标准，这是因为实践具有？', choices: [{ key: 'A', text: '直接现实性' }, { key: 'B', text: '客观物质性' }, { key: 'C', text: '自觉能动性' }, { key: 'D', text: '社会历史性' }], answer: 'A', explanation: '实践能够把主观认识同客观结果联系起来，因此具有直接现实性。' },
+  { course: '马克思主义基本原理', stem: '商品的本质属性是？', choices: [{ key: 'A', text: '使用价值' }, { key: 'B', text: '价值' }, { key: 'C', text: '交换价值' }, { key: 'D', text: '价格' }], answer: 'B', explanation: '价值体现商品生产者之间的社会经济关系，是商品的本质属性。' },
+  { course: '高等数学', stem: '若 f(x) 在点 x₀ 处可导，则 f(x) 在 x₀ 处一定？', choices: [{ key: 'A', text: '连续' }, { key: 'B', text: '有界' }, { key: 'C', text: '单调' }, { key: 'D', text: '有极值' }], answer: 'A', explanation: '可导必连续，但连续不一定可导。' },
+  { course: '计算机网络', stem: 'TCP 协议属于 OSI 参考模型的哪一层？', choices: [{ key: 'A', text: '物理层' }, { key: 'B', text: '网络层' }, { key: 'C', text: '传输层' }, { key: 'D', text: '应用层' }], answer: 'C', explanation: 'TCP 提供端到端的可靠传输服务，属于传输层协议。' },
+];
+
+export function removeUnusedSamples(state) {
+  const courseNames = new Map(state.courses.map(course => [course.id, course.name]));
+  const sessions = [...state.completedSessions, state.session].filter(Boolean);
+  const referenced = new Set(sessions.flatMap(session => session.items.map(item => item.id)));
+  const removable = state.questions.filter(question =>
+    !referenced.has(question.id) && !question.attempts.length && !question.note &&
+    !question.favorite && !question.inNotebook &&
+    legacySamples.some(sample =>
+      sample.course === courseNames.get(question.courseId) &&
+      sample.stem === question.stem && sample.explanation === question.explanation &&
+      question.answer.length === 1 && question.answer[0] === sample.answer &&
+      sample.choices.length === question.choices.length &&
+      sample.choices.every((choice, index) =>
+        choice.key === question.choices[index].key && choice.text === question.choices[index].text)
+    )
+  );
+  if (!removable.length) return false;
+  const ids = new Set(removable.map(question => question.id));
+  const affectedCourses = new Set(removable.map(question => question.courseId));
+  state.questions = state.questions.filter(question => !ids.has(question.id));
+  const remainingCourses = new Set(state.questions.map(question => question.courseId));
+  state.courses = state.courses.filter(course => !affectedCourses.has(course.id) || remainingCourses.has(course.id));
+  return true;
+}
+
 export function addQuestions(state, courseName, drafts) {
   let course = state.courses.find(item => item.name === courseName);
   if (!course) {

@@ -7,23 +7,9 @@ import {
   Settings, ShieldCheck, Sparkles, Sun, Target, Timer, Trash2, Upload, X, Zap,
 } from 'lucide-react';
 import './styles.css';
-import { addQuestions, backupData, download, load, recordAttempt, sameAnswer, shuffle, stats, update, wrongCount } from './data.js';
+import { addQuestions, backupData, download, load, recordAttempt, removeUnusedSamples, sameAnswer, shuffle, stats, update, wrongCount } from './data.js';
 import { parseQuestions, readQuestionFile, validDraft } from './parser.js';
 
-const sampleQuestions = [
-  { course: '马克思主义基本原理', stem: '实践是检验真理的唯一标准，这是因为实践具有？', choices: [{ key: 'A', text: '直接现实性' }, { key: 'B', text: '客观物质性' }, { key: 'C', text: '自觉能动性' }, { key: 'D', text: '社会历史性' }], answer: 'A', explanation: '实践能够把主观认识同客观结果联系起来，因此具有直接现实性。' },
-  { course: '马克思主义基本原理', stem: '商品的本质属性是？', choices: [{ key: 'A', text: '使用价值' }, { key: 'B', text: '价值' }, { key: 'C', text: '交换价值' }, { key: 'D', text: '价格' }], answer: 'B', explanation: '价值体现商品生产者之间的社会经济关系，是商品的本质属性。' },
-  { course: '高等数学', stem: '若 f(x) 在点 x₀ 处可导，则 f(x) 在 x₀ 处一定？', choices: [{ key: 'A', text: '连续' }, { key: 'B', text: '有界' }, { key: 'C', text: '单调' }, { key: 'D', text: '有极值' }], answer: 'A', explanation: '可导必连续，但连续不一定可导。' },
-  { course: '计算机网络', stem: 'TCP 协议属于 OSI 参考模型的哪一层？', choices: [{ key: 'A', text: '物理层' }, { key: 'B', text: '网络层' }, { key: 'C', text: '传输层' }, { key: 'D', text: '应用层' }], answer: 'C', explanation: 'TCP 提供端到端的可靠传输服务，属于传输层协议。' },
-];
-
-function seedState() {
-  const state = { courses: [], questions: [], completedSessions: [], settings: { theme: 'light', autoNext: true, autoRemove: true }, session: null };
-  addQuestions(state, '马克思主义基本原理', sampleQuestions.slice(0, 2));
-  addQuestions(state, '高等数学', sampleQuestions.slice(2, 3));
-  addQuestions(state, '计算机网络', sampleQuestions.slice(3));
-  return state;
-}
 function cn() { return Array.from(arguments).filter(Boolean).join(' '); }
 function formatDate(timestamp) { return new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric' }).format(new Date(timestamp)); }
 function courseName(state, id) { return state.courses.find(course => course.id === id)?.name || '未分类'; }
@@ -48,7 +34,15 @@ function App() {
   const [toast, setToast] = useState('');
   const fileRef = useRef(null);
 
-  useEffect(() => { load().then(data => setState(data.courses.length ? data : seedState())); }, []);
+  useEffect(() => {
+    load().then(data => {
+      if (!removeUnusedSamples(data)) {
+        setState(data);
+        return;
+      }
+      update(removeUnusedSamples).then(setState, () => setState(data));
+    });
+  }, []);
   useEffect(() => {
     const listener = event => {
       if (event.detail) {
@@ -193,7 +187,6 @@ function App() {
     setSavingImport(true);
     try {
       const saved = await update(current => {
-        if (!current.courses.length) Object.assign(current, state);
         addQuestions(current, course, valid);
       });
       setState(saved);
